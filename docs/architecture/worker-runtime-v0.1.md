@@ -72,7 +72,7 @@ Exactly one active render owner, one current scene-generation, and at most one s
 Shared region: one SharedArrayBuffer of 72 Int32 words = 288 bytes, little-endian payload interpretation, one main-thread writer, one render-worker reader. Layout: 8-word header followed by two 32-word slots.
 
 Header [0..7]:
-0 magic=0x4F504252 ('OPBR'); 1 protocol=1; 2 generation; 3 activeSlot (0/1); 4 publishedSeq; 5 acknowledgedSeq; 6 flags; 7 workerState.
+0 magic=0x4F504252 ('OPBR'); 1 protocol=1; 2 generation; 3 reserved (zero); 4 publishedSeq; 5 acknowledgedSeq; 6 flags; 7 workerState. There is no separately published active-slot word: the active slot is `publishedSeq & 1`.
 Each slot [0..31]: index 0 is slotGuard (odd=write in progress, even=committed); indices 1..11 are float32 bit patterns encoded as signed Int32; indices 12..31 reserved/zero.
 
 Ordered payload indices:
@@ -88,7 +88,9 @@ Ordered payload indices:
 10 skyPower [bound from current GUI]
 11 sunPower [bound from current GUI].
 
-All words, including payload, are accessed using Atomics on Int32Array views. Float32 payloads are bit-cast through DataView/typed local ArrayBuffer, never written as unsynchronized shared Float32Array operations. Producer writes inactive slot with guard odd, stores all fields, finishes guard even, publishes slot and sequence with Atomics.store. Reader snapshots a slot, its even guard, and header revision, reads all words atomically, then rechecks guard and published metadata; retry up to three times if changed, otherwise reuse last coherent snapshot and register a skipped read. This handles a producer racing ahead across two slots. Generation changes invalidate snapshots.
+All words, including payload, are accessed using Atomics on Int32Array views. Float32 payloads are bit-cast through DataView/typed local ArrayBuffer, never written as unsynchronized shared Float32Array operations. `publishedSeq=0` means no snapshot has been published. The single writer chooses `nextSeq=publishedSeq+1` and slot `nextSeq & 1`, marks that slot's guard odd, stores every field, then marks its guard even. **One final `Atomics.store` to `publishedSeq` commits both the revision and its derived slot.** The writer never publishes a separate active-slot value. Restart with a new generation before the uint32 sequence wraps.
+
+The reader loads generation and a nonzero `publishedSeq`, derives the slot from its low bit, loads an even guard, reads every payload word atomically, then reloads the guard, sequence, and generation. Accept only when both guards are equal and even, sequence and generation are unchanged, and the sequence's slot still matches. Retry up to three times if any check fails; otherwise reuse the last coherent snapshot and record a skipped read. A writer paused before the final commit leaves the old sequence and slot authoritative; a writer racing ahead into the reader's slot changes its guard and invalidates the read. Acknowledgments identify both generation and sequence.
 
 Do not block the main thread with Atomics.wait. Worker may use Atomics.waitAsync only where available and semantically justified; otherwise rely on worker rendering cadence and message notifications. No busy-loop polling. Payload must clamp, reject NaN/Infinity, and validate exact parameter shape before publishing. SAB updates are coalesced at most once per animation frame; interaction samples beyond that are deliberately superseded (latest value wins).
 
