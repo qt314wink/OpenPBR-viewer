@@ -40,7 +40,25 @@ export const MATERIAL_PRESETS = Object.freeze([
     values: { base_color: [0.78, 0.32, 0.17], specular_roughness: 0.28,
       coat_weight: 0.7, coat_color: [1, 0.89, 0.79], coat_roughness: 0.08,
       subsurface_weight: 0.12, subsurface_color: [0.8, 0.25, 0.13],
-      subsurface_radius: 0.18 } }
+      subsurface_radius: 0.18 } },
+  { id: 'dark-nacre-film', name: 'Dark Nacre Film', subtitle: 'Angle-selective film study',
+    swatch: '#6c8796', candidate: true, values: {
+      base_color: [0.045, 0.075, 0.09], base_diffuse_roughness: 0.30,
+      specular_roughness: 0.21, specular_anisotropy: 0.34, specular_ior: 1.54,
+      coat_weight: 0.28, coat_roughness: 0.13, coat_ior: 1.50,
+      thin_film_weight: 0.93, thin_film_thickness: 410, thin_film_ior: 1.42 } },
+  { id: 'honey-amber-glass', name: 'Honey Amber Glass', subtitle: 'Volume absorption study',
+    swatch: '#d38938', candidate: true, values: {
+      base_color: [1, 1, 1], specular_roughness: 0.075, specular_ior: 1.52,
+      transmission_weight: 1, transmission_color: [0.96, 0.49, 0.11],
+      transmission_depth: 0.32, transmission_scatter: [0.055, 0.04, 0.028],
+      transmission_scatter_anisotropy: 0.18, geometry_thin_walled: false } },
+  { id: 'plum-silk-satin', name: 'Plum Silk Satin', subtitle: 'Directional highlight study',
+    swatch: '#7d5272', candidate: true, values: {
+      base_color: [0.18, 0.051, 0.12], base_diffuse_roughness: 0.32,
+      specular_color: [0.94, 0.78, 0.89], specular_roughness: 0.34,
+      specular_anisotropy: 0.76, specular_ior: 1.49,
+      fuzz_weight: 0.19, fuzz_color: [0.51, 0.32, 0.45], fuzz_roughness: 0.51 } }
 ]);
 
 const copy = (v) => Array.isArray(v) ? [...v] : v;
@@ -73,6 +91,15 @@ let currentResetSamples;
 let readyCheck = () => true;
 let pendingApply = false;
 
+function renderPresetButton(p) {
+  return `
+          <button class="preset-button" type="button" data-preset="${p.id}"
+                  aria-pressed="false" title="${p.subtitle}">
+            <span class="preset-swatch" style="--preset-color:${p.swatch}" aria-hidden="true"></span>
+            <span class="preset-copy"><strong>${p.name}</strong><small>${p.subtitle}</small></span>
+          </button>`;
+}
+
 export function setupMaterialPresets(params, gui, resetSamples, isReady = () => true) {
   if (!defaultSnapshot) defaultSnapshot = captureMaterialDefaults(params);
   if (gui) currentGui = gui;
@@ -90,13 +117,15 @@ export function setupMaterialPresets(params, gui, resetSamples, isReady = () => 
         <p>One click changes the actual shader parameters.</p>
       </div>
       <div class="preset-options" role="group" aria-label="Choose a material preset">
-        ${MATERIAL_PRESETS.map(p => `
-          <button class="preset-button" type="button" data-preset="${p.id}"
-                  aria-pressed="false" title="${p.subtitle}">
-            <span class="preset-swatch" style="--preset-color:${p.swatch}" aria-hidden="true"></span>
-            <span class="preset-copy"><strong>${p.name}</strong><small>${p.subtitle}</small></span>
-          </button>`).join('')}
+        ${MATERIAL_PRESETS.filter(p => !p.candidate).map(renderPresetButton).join('')}
       </div>
+      <details class="preset-candidates">
+        <summary>Candidate studies</summary>
+        <p class="preset-candidate-note">Art-directed recipes, not reference matches.</p>
+        <div class="preset-options" role="group" aria-label="Choose a candidate material">
+          ${MATERIAL_PRESETS.filter(p => p.candidate).map(renderPresetButton).join('')}
+        </div>
+      </details>
       <p id="material-preset-status" class="preset-status" role="status" aria-live="polite"></p>
       <p class="preset-hint">Fine-tune any value in the Controls panel. Presets don't change your camera.</p>
     `;
@@ -134,6 +163,9 @@ export function setupMaterialPresets(params, gui, resetSamples, isReady = () => 
     if (MATERIAL_PRESETS.some(p => p.id === initial)) {
       applyMaterialPreset(params, defaultSnapshot, initial);
       activeId = initial;
+      if (MATERIAL_PRESETS.find(p => p.id === initial)?.candidate) {
+        dock.querySelector('.preset-candidates').open = true;
+      }
       if (gui) {
         gui.controllersRecursive().forEach(c => c.updateDisplay());
         resetSamples();
@@ -161,7 +193,7 @@ function renderPresetState() {
   const chosen = MATERIAL_PRESETS.find(p => p.id === activeId);
   const status = dock.querySelector('#material-preset-status');
   if (status) status.textContent = chosen
-    ? 'Active: ' + chosen.name + ' · ' + chosen.subtitle
+    ? 'Active: ' + chosen.name + ' · ' + chosen.subtitle + (chosen.candidate ? ' · candidate' : '')
     : 'Custom material · select a preset to restore a recipe';
   if (status && pendingApply) status.textContent += ' · queued while scene loads';
 }
