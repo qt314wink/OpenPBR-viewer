@@ -40,10 +40,15 @@
 #material-preset-dock small {font-size:10px;color:#a5b9c4;}
 #material-preset-dock .preset-status {font-size:11px;color:#98e1e4;}
 #material-preset-dock .preset-hint {font-size:10px;margin-top:7px;}
+#material-preset-dock .preset-candidates {margin:0 0 8px;padding:3px 0;border-top:1px solid #38505b;}
+#material-preset-dock .preset-candidates summary {min-height:24px;padding:3px 0;cursor:pointer;color:#98e1e4;}
+#material-preset-dock .preset-candidates summary:focus-visible {outline:2px solid #c8fdff;outline-offset:2px;}
+#material-preset-dock .preset-candidate-note {font-size:10px;}
 @media (max-width:700px) {
   #material-preset-dock {
     top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:12px;
     width:calc(100vw - 24px);max-width:430px;padding:11px;
+    max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;
   }
   #material-preset-dock .preset-head p,
   #material-preset-dock .preset-hint {display:none;}
